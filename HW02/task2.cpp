@@ -40,19 +40,23 @@ int main(int argc, char *argv[]){
         return mask_distribution(generator);
     });
 
-    // Creating an output matrix 
-    float* output = new float[image_size]; 
+    // Creating the convolved output matrix 
+    float* convolved = new float[image_size]; 
 
     auto start = high_resolution_clock::now();
     // Calling the convolve function
-    convolve(image_ptr, mask_ptr, n, m);
+    convolve(image_ptr, convolved, n, mask_ptr , m);
     auto stop = high_resolution_clock::now();
     auto duration_sec = duration_cast<duration<double, std::milli>>(stop - start);
+
+    cout << duration_sec.count() << endl;
+    cout << convolved[0] << endl;
+    cout << convolved[image_size-1] << endl;
 
     // Memory management - delete the allocated blocks after usage
     delete[] image;
     delete[] mask;
-    delete[] output;
+    delete[] convolved;
 
     // Comment thread for had we used vectors
 
