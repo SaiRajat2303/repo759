@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <chrono>
+#include <algorithm>
 #include <random>
 
 //Acknowledgement: Used Gemini 3.8-Flash for Debug and code cleanup
@@ -45,7 +46,7 @@ int main(int argc, char *argv[]){
 
     auto start = high_resolution_clock::now();
     // Calling the convolve function
-    convolve(image_ptr, convolved, n, mask_ptr , m);
+    convolve(image, convolved, n, mask, m);
     auto stop = high_resolution_clock::now();
     auto duration_sec = duration_cast<duration<double, std::milli>>(stop - start);
 
