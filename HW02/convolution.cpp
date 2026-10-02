@@ -8,13 +8,13 @@
 
 // Acknowledgement : Used Gemini-Flash 3.8 for debug and static casting syntax
 
-float get_image_element(const float *image, int i, int j, size_t n) {
+float get_image_element(const float *image, long i, long j, size_t n) {
     // Getting the indices
     // This function implements the paddding logic for corners and edges for boundary handling
     // bool i_in_bound = ((i >= 0) && (i < n)); 
     // // This comparison is weird because n is unsigned size_t and i,j - are signed
     // Thereby static cast it!
-    // Static casting n to int may lower its range
+    // Static casting n to int/long may lower its range because they are signed
     // Since i already has a non-negativity check first , static cast it to size_t
     bool i_in_bound = ((i >= 0) && (static_cast<size_t>(i) < n));
     bool j_in_bound = ((j >= 0) && (static_cast<size_t>(j) < n));
@@ -37,10 +37,13 @@ void convolve(const float *image, float *output, std::size_t n, const float *mas
         for ( size_t y = 0; y < n; y++) {
             for ( size_t i = 0; i < m; i++) {
                 for (size_t j = 0; j <m; j++) {
-                    // Note you have to static cast to int , because if x + i - ((m-1)/2) is negative
+                    // Note you have to static cast to long , because if x + i - ((m-1)/2) is negative
                     // their size data type would make them wrap around to a large positive number
-                    int index_1 = static_cast<int>(x) + static_cast<int>(i) - static_cast<int>((m-1)/2);
-                    int index_2 = static_cast<int>(y) + static_cast<int>(j) - static_cast<int>((m-1)/2);
+                    // Cast operands before arithmetic to support negative coordinates.
+                    // long provides a wider range than int on typical 64-bit Linux systems.
+                    // thereby its safer to use long
+                    long index_1 = static_cast<long>(x) + static_cast<long>(i) - static_cast<long>((m-1)/2);
+                    long index_2 = static_cast<long>(y) + static_cast<long>(j) - static_cast<long>((m-1)/2);
                     output[x*n + y] +=  mask[i*m + j] * get_image_element(image, index_1, index_2, n);
                 }
             }
