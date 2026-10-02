@@ -13,6 +13,18 @@ using namespace chrono;
 // using the namespaces for the standard library and the chrono library
 
 int main(int argc, char *argv[]){
+
+    // Handle wrong inputs or missing arguments
+
+    if (argc != 2) {
+        cerr << "Usage: " << argv[0] << " n\n";
+        return 1;
+    }
+    long n_check = atol(argv[1]); 
+    if (n_check <= 0) {
+        cerr << "n must be a positive integer.\n";
+        return 1;
+    }
     // setup a random number generator (float type between -1.0 and 1.0)
     random_device rd;
     mt19937_64 generator(rd());
