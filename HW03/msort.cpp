@@ -1,7 +1,7 @@
 #include "msort.h"
-#include <algorithm>
+#include <vector>
 
-// Nonrecursive serial sort for small thresholds
+// Nonrecursive serial sort for small segments.
 static void selection_sort(int* arr, std::size_t n)
 {
     for (std::size_t i = 0; i + 1 < n; ++i) {
@@ -14,13 +14,48 @@ static void selection_sort(int* arr, std::size_t n)
         }
 
         if (min_index != i) {
-            std::swap(arr[i], arr[min_index]);
+            const int temp = arr[i];
+            arr[i] = arr[min_index];
+            arr[min_index] = temp;
         }
+    }
+}
+
+// Merge sorted halves [0, middle) and [middle, n).
+static void merge(
+    int* arr,
+    int* scratch,
+    std::size_t middle,
+    std::size_t n)
+{
+    std::size_t i = 0;
+    std::size_t j = middle;
+    std::size_t k = 0;
+
+    while (i < middle && j < n) {
+        if (arr[i] <= arr[j]) {
+            scratch[k++] = arr[i++];
+        } else {
+            scratch[k++] = arr[j++];
+        }
+    }
+
+    while (i < middle) {
+        scratch[k++] = arr[i++];
+    }
+
+    while (j < n) {
+        scratch[k++] = arr[j++];
+    }
+
+    for (std::size_t index = 0; index < n; ++index) {
+        arr[index] = scratch[index];
     }
 }
 
 static void merge_sort_recursive(
     int* arr,
+    int* scratch,
     std::size_t n,
     std::size_t threshold)
 {
@@ -29,7 +64,7 @@ static void merge_sort_recursive(
     }
 
     if (n < threshold) {
-        // if below threshold use serial sort algorithm
+        // Use serial sort low thresholds
         selection_sort(arr, n);
         return;
     }
@@ -38,18 +73,22 @@ static void merge_sort_recursive(
 
     #pragma omp task
     {
-        merge_sort_recursive(arr, middle, threshold);
+        merge_sort_recursive(arr, scratch, middle, threshold);
     }
 
     #pragma omp task
     {
-        merge_sort_recursive(arr + middle, n - middle, threshold);
+        merge_sort_recursive(
+            arr + middle,
+            scratch + middle,
+            n - middle,
+            threshold);
     }
 
-    // Both halves must finish sorting before merging.
+    // Wait for both halves before reading and merging their results.
     #pragma omp taskwait
 
-    std::inplace_merge(arr, arr + middle, arr + n);
+    merge(arr, scratch, middle, n);
 }
 
 void msort(
@@ -61,11 +100,14 @@ void msort(
         return;
     }
 
+    std::vector<int> scratch(n);
+    int* scratch_data = scratch.data();
+
     #pragma omp parallel
     {
         #pragma omp single
         {
-            merge_sort_recursive(arr, n, threshold);
+            merge_sort_recursive(arr, scratch_data, n, threshold);
         }
     }
 }
