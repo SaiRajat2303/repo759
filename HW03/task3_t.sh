@@ -3,6 +3,7 @@
 #SBATCH -t 0-00:30:00
 #SBATCH -N 1 -c 20
 #SBATCH --ntasks=1
+#SBATCH --cpus-per-task=20
 #SBATCH -J task3_t
 #SBATCH -o task3_t.out -e task3_t.err
 
