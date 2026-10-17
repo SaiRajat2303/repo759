@@ -21,14 +21,17 @@ int main(int argc, char *argv[]){
     }
     // generating an nxn float matrix with random values between -10.0 and 10.0
 
-    size_t n = atol(argv[1]); // getting the number of elements from the command line
-    size_t t = atol(argv[2])
-    cont size_t m = 3 ; // Making the size of mask 3 (question asks 3x3 mask)
+    const long parsed_n = atol(argv[1]);
+    const long parsed_t = atol(argv[2]);
+    const size_t m = 3;
 
-    if (n <= 0 || t < 1 || t > 20) {
+    if (parsed_n <= 0 || parsed_t < 1 || parsed_t > 20) {
         std::cerr << "Invalid matrix size or thread count.\n";
         return 1;
     }
+
+    const size_t n = static_cast<size_t>(parsed_n);
+    const int t = static_cast<int>(parsed_t);
 
     random_device rd;
     mt19937_64 generator(rd());
