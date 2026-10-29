@@ -5,6 +5,7 @@
 #include <cstdlib>  
 #include <ctime>   
 #include <chrono>
+#include <cstring>
 #include <random>
 
 using std::chrono::high_resolution_clock;
@@ -17,12 +18,34 @@ const double dt = 0.01;        // Time step
 const double board_size = 4.0; // Size of the board
 
 // Function to calculate acceleration due to gravity
+// const double pos[][3] is equivalent to const double (*pos)[3] - we are passing a pointer to the function
 void getAcc(const double pos[][3], const double mass[], double acc[][3], int N) {
 
-    // TODO:
+    double dx,dy,dz;
+    double inv_r3;
+
+    // Similar to the getAcc() method in python.
+    for(int i = 0; i < N; i++) {
+        acc[i][0] = 0.0;
+        acc[i][1] = 0.0;
+        acc[i][2] = 0.0;
+
+        for(int j = 0; j < N; j++) {
+            if(i!=j) { 
+                dx = pos[j][0] - pos[i][0];
+                dy = pos[j][1] - pos[i][1];
+                dz = pos[j][2] - pos[i][2];
+                inv_r3 = std::pow((dx*dx + dy*dy + dz*dz + softening*softening),(-1.5));
+                acc[i][0] += G*(dx*inv_r3)*mass[j];
+                acc[i][1] += G*(dy*inv_r3)*mass[j];
+                acc[i][2] += G*(dz*inv_r3)*mass[j];
+            }
+        }
+    }
 
 }
 
+// Note : Passing const double pos[][3] is equivalent to const double (*pos)[3] - we are passing a pointer to the function
 // For debug: save positions to a CSV file
 void savePositionsToCSV(const double pos[][3], int N, int step, const std::string &filename) {
     std::ofstream file;
@@ -60,6 +83,11 @@ int main(int argc, char *argv[]) {
     // Read N and tEnd from command line
     int N = std::stoi(argv[1]);     // Number of particles
     double tEnd = std::stod(argv[2]); // Time at which simulation ends
+
+    if (N <= 0 || !std::isfinite(tEnd) || tEnd <= 0.0) {
+        std::cerr << "Particle count and simulation end time must be positive.\n";
+        return 1;
+    }
 
     // File to save positions
     std::string filename = "positions.csv";
@@ -127,24 +155,42 @@ int main(int argc, char *argv[]) {
     // Main simulation loop
     for (int step = 0; step < Nt; step++) {
         
-        // TODO: (1/2) kick
+        //(1/2) kick - need to replace the numy operation with a loop
+        for (int i = 0; i < N; i++) {
+            for (int axis = 0; axis < 3; axis++) {
+                vel[i][axis] += acc[i][axis] * dt / 2.0;
+            }
+        }
 
-
-        // TODO: Drift
-      
-
-        // TODO: Ensure particles stay within the board limits
+        //Drift
+        //Ensure particles stay within the board limits
+        for (int i = 0; i < N; i++) {
+            for (int axis = 0; axis < 3; axis++) {
+                pos[i][axis] += vel[i][axis] * dt;
+    
+                if (pos[i][axis] > board_size) {
+                    pos[i][axis] = board_size;
+                } else if (pos[i][axis] < -board_size) {
+                    pos[i][axis] = -board_size;
+                }
+            }
+        }
 
         // Update accelerations
         getAcc(pos, mass, acc, N);
 
         // TODO: (1/2) kick
+        // Second half-kick.
+        for (int i = 0; i < N; i++) {
+            for (int axis = 0; axis < 3; axis++) {
+                vel[i][axis] += acc[i][axis] * dt / 2.0;
+            }
+        }
 
-        // Update time
         t += dt;
 
         // For debug: save positions to CSV at each step
-        // savePositionsToCSV(pos, N, step, filename);
+        savePositionsToCSV(pos, N, step, filename);
     }
 
     // Clean up dynamically allocated memory
