@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstring>
 #include <random>
+#include <omp.h> // Will need this for task3
 
 using std::chrono::high_resolution_clock;
 using std::chrono::duration;
@@ -21,10 +22,14 @@ const double board_size = 4.0; // Size of the board
 // const double pos[][3] is equivalent to const double (*pos)[3] - we are passing a pointer to the function
 void getAcc(const double pos[][3], const double mass[], double acc[][3], int N) {
 
+    /*
     double dx,dy,dz;
     double inv_r3;
+    */
+    // We'll need to move the temporary variables above into the loops so the threads wont share them and cause data races
 
     // Similar to the getAcc() method in python.
+    #pragma omp parallel for // OpenMP directive
     for(int i = 0; i < N; i++) {
         acc[i][0] = 0.0;
         acc[i][1] = 0.0;
@@ -32,10 +37,11 @@ void getAcc(const double pos[][3], const double mass[], double acc[][3], int N) 
 
         for(int j = 0; j < N; j++) {
             if(i!=j) { 
-                dx = pos[j][0] - pos[i][0];
-                dy = pos[j][1] - pos[i][1];
-                dz = pos[j][2] - pos[i][2];
-                inv_r3 = std::pow((dx*dx + dy*dy + dz*dz + softening*softening),(-1.5));
+                double dx = pos[j][0] - pos[i][0];
+                double dy = pos[j][1] - pos[i][1];
+                double dz = pos[j][2] - pos[i][2];
+                double inv_r3 = std::pow((dx*dx + dy*dy + dz*dz + softening*softening),(-1.5));
+
                 acc[i][0] += G*(dx*inv_r3)*mass[j];
                 acc[i][1] += G*(dy*inv_r3)*mass[j];
                 acc[i][2] += G*(dz*inv_r3)*mass[j];
@@ -75,14 +81,23 @@ int main(int argc, char *argv[]) {
     start = high_resolution_clock::now();
 
     // Check if correct number of arguments are provided
-    if (argc != 3) {
-        std::cerr << "Usage: " << argv[0] << " <number_of_particles> <simulation_end_time>" << std::endl;
+    if (argc != 4) {
+        std::cerr << "Usage: " << argv[0]<< " <number_of_particles> <simulation_end_time> <num_threads>\n";
         return 1;
     }
 
     // Read N and tEnd from command line
     int N = std::stoi(argv[1]);     // Number of particles
     double tEnd = std::stod(argv[2]); // Time at which simulation ends
+    const int num_threads = std::stoi(argv[3]); // Number of threads
+
+    if (num_threads < 1 || num_threads > 8) {
+        std::cerr << "Thread count must be between 1 and 8.\n";
+        return 1;
+    }
+
+omp_set_dynamic(0);
+omp_set_num_threads(num_threads);
 
     if (N <= 0 || !std::isfinite(tEnd) || tEnd <= 0.0) {
         std::cerr << "Particle count and simulation end time must be positive.\n";
@@ -156,6 +171,7 @@ int main(int argc, char *argv[]) {
     for (int step = 0; step < Nt; step++) {
         
         //(1/2) kick - need to replace the numy operation with a loop
+        #pragma omp parallel for 
         for (int i = 0; i < N; i++) {
             for (int axis = 0; axis < 3; axis++) {
                 vel[i][axis] += acc[i][axis] * dt / 2.0;
@@ -164,6 +180,7 @@ int main(int argc, char *argv[]) {
 
         //Drift
         //Ensure particles stay within the board limits
+        #pragma omp parallel for 
         for (int i = 0; i < N; i++) {
             for (int axis = 0; axis < 3; axis++) {
                 pos[i][axis] += vel[i][axis] * dt;
@@ -179,8 +196,9 @@ int main(int argc, char *argv[]) {
         // Update accelerations
         getAcc(pos, mass, acc, N);
 
-        // TODO: (1/2) kick
+        // (1/2) kick
         // Second half-kick.
+        #pragma omp parallel for 
         for (int i = 0; i < N; i++) {
             for (int axis = 0; axis < 3; axis++) {
                 vel[i][axis] += acc[i][axis] * dt / 2.0;
@@ -190,7 +208,7 @@ int main(int argc, char *argv[]) {
         t += dt;
 
         // For debug: save positions to CSV at each step
-        savePositionsToCSV(pos, N, step, filename);
+        // savePositionsToCSV(pos, N, step, filename);
     }
 
     // Clean up dynamically allocated memory
