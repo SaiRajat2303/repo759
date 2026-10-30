@@ -179,7 +179,7 @@ int main(int argc, char *argv[]) {
         // Update accelerations
         getAcc(pos, mass, acc, N);
 
-        // TODO: (1/2) kick
+        // (1/2) kick
         // Second half-kick.
         for (int i = 0; i < N; i++) {
             for (int axis = 0; axis < 3; axis++) {
