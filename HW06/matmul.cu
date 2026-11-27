@@ -98,6 +98,13 @@ void matmul(const float* A, const float* B, float* C, size_t n, unsigned int thr
 // We use cudaMallocManaged - so even the cpu can acces the matrices
 
 void verify_result(const float* A, const float* B, float* C, size_t n) {
+	// Important Note : 
+	/*
+	Below we are using exact floating-point equality, 
+	which can fail because GPU arithmetic may round differently. 
+	Ideally for testing, compare with a tolerance.
+	*/
+
 	float accum;
 	// for every row ..
 	for(size_t i =0; i< n; i++) {

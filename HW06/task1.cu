@@ -1,79 +1,86 @@
+// This variant uses cudaMalloc() - allocating into device memory
 #include "matmul.cuh"
-#include <cuda.h>
-#include <stdio.h>
+
+#include <cuda_runtime.h>
+#include <cstddef>
+#include <cstdlib>
+#include <iostream>
 #include <random>
+#include <vector>
 
-int main(int argc, char *argv[]) {
-
-    // Check if correct number of arguments are provided
-    if (argc != 2) {
-        std::cerr << "Usage: " << argv[0]<< " <Matrix Size> <num_threads_per_block>\n";
+int main(int argc, char* argv[])
+{
+    if (argc != 3) {
+        std::cerr << "Usage: " << argv[0] << " n threads_per_block\n";
         return 1;
     }
 
-    // Taking in user inputs 
-    size_t N = atol(argv[1]);
-    size_t threads_per_block = atol(argv[2]);
+    const long parsed_n = std::atol(argv[1]);
+    const long parsed_t = std::atol(argv[2]);
 
-    // Setting up a random number generator for the range specified -> [-1,1]
-    std::random_device entropy_source;
-	std::mt19937_64 generator(entropy_source()); 
-	const float min = -1.0, max = 1.0; // The range for the random number generator is -1.0 to 1.0
-    // Going with a Uniform real distribution
-    std::uniform_real_distribution<float> distA(min, max);
-	std::uniform_real_distribution<float> distB(min, max);
+    if (parsed_n <= 0 ||
+        parsed_t < 32 || parsed_t > 1024 || parsed_t % 32 != 0) {
+        std::cerr << "Invalid n or threads_per_block.\n";
+        return 1;
+    }
 
-    // allocate array (matrixes A,B,C - stored in row major array format)
-	float *ma, *mb, *mc;
+    const std::size_t n = static_cast<std::size_t>(parsed_n);
+    const unsigned int threads_per_block =
+        static_cast<unsigned int>(parsed_t);
+    const std::size_t count = n * n;
+    const std::size_t bytes = count * sizeof(float);
 
-    //Allocating a single pointer accessible by both GPU and CPU - cudaMallocManaged (Unified Memory)
-    // This is different from cudaMalloc() - which allocates device-only memory
-    // cudaMallocManaged() - gives you one pointer that can be read/written 
-    // on the host and passed directly into a __global__ kernel.
+    std::vector<float> host_a(count);
+    std::vector<float> host_b(count);
 
-    cudaMallocManaged((void **)&ma, sizeof(float) * n * n); 
-    // cudaMallocManaged - makes use of unified memory (saving us the trouble that comes with cudaMemCpy)
-    cudaMallocManaged((void **)&mb, sizeof(float) * n * n);
-    cudaMallocManaged((void **)&mc, sizeof(float) * n * n);
+    std::random_device rd;
+    std::mt19937_64 generator(rd());
+    std::uniform_real_distribution<float> distribution(-1.0f, 1.0f);
 
-    // Initialising the matrices
-	for (size_t i = 0; i < n * n; i++) {
-		ma[i] = distA(generator);
-		mb[i] = distB(generator);
-	}
+    for (std::size_t i = 0; i < count; ++i) {
+        host_a[i] = distribution(generator);
+        host_b[i] = distribution(generator);
+    }
 
-    // A common strategy for matmul - is to use one thread per element of the resultant matrix.
-    // That thread is responsible for calculating the output element 
-    
-    // At this point, we are ready to send everything off to the GPU
-    // Now we shall see how to send it off to the GPU
+    float* device_a;
+    float* device_b;
+    float* device_c;
 
-    // to simplify and to make it intuitive about how we are going to index the elements of the output matrix
-    // We will create a 2D grid of threads (can intutively access via a row and column pair)
+    cudaMalloc(reinterpret_cast<void**>(&device_a), bytes);
+    cudaMalloc(reinterpret_cast<void**>(&device_b), bytes);
+    cudaMalloc(reinterpret_cast<void**>(&device_c), bytes);
 
-    // Setup the timer for analysing the kernel time
-    // set up timer
-  	cudaEvent_t start;
-  	cudaEvent_t stop;
-  	cudaEventCreate(&start);
-  	cudaEventCreate(&stop);
+    cudaMemcpy(device_a, host_a.data(), bytes, cudaMemcpyHostToDevice);
+    cudaMemcpy(device_b, host_b.data(), bytes, cudaMemcpyHostToDevice);
 
-    // recording kernel time (Comment out CPU verification step while doing this)
-  	cudaEventRecord(start);
-  	matmul(ma, mb, mc, n, threads_per_block);
-  	cudaEventRecord(stop);
-  	cudaEventSynchronize(stop);
+    cudaEvent_t start;
+    cudaEvent_t stop;
+    cudaEventCreate(&start);
+    cudaEventCreate(&stop);
 
-    // Get the elapsed time in milliseconds
-	float ms;
-	cudaEventElapsedTime(&ms, start, stop);
-	
-	// print out the last element of c and the time
-  	printf("%f\n%f\n", mc[n * n - 1], ms);
-  	
-  	// clearn memory
-  	cudaFree(ma);
-  	cudaFree(mb);
-  	cudaFree(mc); 	
+    cudaEventRecord(start);
+    matmul(device_a, device_b, device_c, n, threads_per_block);
+    cudaEventRecord(stop);
+    cudaEventSynchronize(stop);
 
+    float elapsed_ms;
+    cudaEventElapsedTime(&elapsed_ms, start, stop);
+
+    float last_element;
+    cudaMemcpy(
+        &last_element,
+        device_c + count - 1,
+        sizeof(float),
+        cudaMemcpyDeviceToHost);
+
+    std::cout << last_element << '\n';
+    std::cout << elapsed_ms << '\n';
+
+    cudaEventDestroy(start);
+    cudaEventDestroy(stop);
+    cudaFree(device_a);
+    cudaFree(device_b);
+    cudaFree(device_c);
+
+    return 0;
 }
