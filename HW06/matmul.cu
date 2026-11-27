@@ -9,6 +9,7 @@
 #include <iostream>
 #include <vector>
 
+#include <cuda_runtime.h>
 #include "matmul.cuh"
 
 // __global__ - marks the start of the kernel
@@ -17,6 +18,10 @@ __global__ void matmul_kernel(const float* A, const float* B, float* C, size_t n
 	// Thereby, to differentiate the threads, we have to calculate some thread specific information
 	// (Basically who am I in this grid)
 	// calculate the row and column number for the thread
+
+	// Solving via a 2D configuration
+
+	/*
 	size_t row = blockIdx.y * blockDim.y + threadIdx.y
 	size_t col = blockIdx.x * blockDim.x + threadIdx.x;
 
@@ -44,24 +49,46 @@ __global__ void matmul_kernel(const float* A, const float* B, float* C, size_t n
 	else{
 		return;
 	}
+	*/
+
+	// 1D configuration
+	const size_t position = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+    const size_t matrix_size = n * n;
+	if (position >= matrix_size) {
+        return;
+    }
+	const size_t row = position / n;
+    const size_t col = position % n;
+
+    float sum = 0.0f;
+    for (size_t k = 0; k < n; ++k) {
+        sum += A[row * n + k] * B[k * n + col];
+    }
+
+    C[position] = sum;
+
 }
+
 
 // the header specified that A,B and C are nxn square matrices
 // note: After the kernel call - make sure to use CUDA Device Synchronise
 
 void matmul(const float* A, const float* B, float* C, size_t n, unsigned int threads_per_block) {
-    // initialise memory
-	memset(C, 0, n*n*sizeof(float));
 
-    size_t num_block = (threads_per_block - 1 + n * n) / threads_per_block;
-    // num_block - is basically blockDim (and note that we have a 1D kernel configuration)
+	if (n == 0 || threads_per_block == 0) {
+        return;
+    }
+	
+	const size_t total = n * n;
+   	const size_t num_blocks = (total + threads_per_block - 1) / threads_per_block;
 
     // Call kernel for matmul
-    matmul_kernel<<<num_block, threads_per_block>>>(A, B, C, n); // Kernel launches are asynchronous
+    matmul_kernel<<<static_cast<unsigned int>(num_blocks),threads_per_block>>>(A, B, C, n); 
+	// Kernel launches are asynchronous
 	// Thereby synchronise after a kernel launch
 	// In some cases cudaMemCpy() calls work too - since its synchronous
 	// But as we are using unified memory (cucaMallocManaged) - better to go for device synchronize
-	cudaDeviceSynchronize();
+	// cudaDeviceSynchronize(); -> not needed as task1.cu synchronises on the stop event
 
 	// call verify result function
 	// verify_result(A,B,C,n); - Commented out while analysing kernel execution time
