@@ -49,9 +49,31 @@ int main(int argc, char *argv[]) {
     // Now we shall see how to send it off to the GPU
 
     // to simplify and to make it intuitive about how we are going to index the elements of the output matrix
-    // We will create a 2D grid of threads (can intutively access via a row and column pair)'
+    // We will create a 2D grid of threads (can intutively access via a row and column pair)
 
+    // Setup the timer for analysing the kernel time
+    // set up timer
+  	cudaEvent_t start;
+  	cudaEvent_t stop;
+  	cudaEventCreate(&start);
+  	cudaEventCreate(&stop);
 
+    // recording kernel time (Comment out CPU verification step while doing this)
+  	cudaEventRecord(start);
+  	matmul(ma, mb, mc, n, threads_per_block);
+  	cudaEventRecord(stop);
+  	cudaEventSynchronize(stop);
 
+    // Get the elapsed time in milliseconds
+	float ms;
+	cudaEventElapsedTime(&ms, start, stop);
+	
+	// print out the last element of c and the time
+  	printf("%f\n%f\n", mc[n * n - 1], ms);
+  	
+  	// clearn memory
+  	cudaFree(ma);
+  	cudaFree(mb);
+  	cudaFree(mc); 	
 
 }
