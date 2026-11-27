@@ -64,7 +64,7 @@ void matmul(const float* A, const float* B, float* C, size_t n, unsigned int thr
 	cudaDeviceSynchronize();
 
 	// call verify result function
-	verify_result(A,B,C,n);
+	// verify_result(A,B,C,n); - Commented out while analysing kernel execution time
 }
 
 // Verification function on the CPU - comment out after testing
