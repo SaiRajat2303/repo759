@@ -90,35 +90,4 @@ void matmul(const float* A, const float* B, float* C, size_t n, unsigned int thr
 	// But as we are using unified memory (cucaMallocManaged) - better to go for device synchronize
 	// cudaDeviceSynchronize(); -> not needed as task1.cu synchronises on the stop event
 
-	// call verify result function
-	// verify_result(A,B,C,n); - Commented out while analysing kernel execution time
-}
-
-// Verification function on the CPU - comment out after testing
-// We use cudaMallocManaged - so even the cpu can acces the matrices
-
-void verify_result(const float* A, const float* B, float* C, size_t n) {
-	// Important Note : 
-	/*
-	Below we are using exact floating-point equality, 
-	which can fail because GPU arithmetic may round differently. 
-	Ideally for testing, compare with a tolerance.
-	*/
-
-	float accum;
-	// for every row ..
-	for(size_t i =0; i< n; i++) {
-		// for every column ..
-		for(size_t j=0; j< n; j++) {
-			accum = 0;
-			// for every element in the row-column pair
-			for(size_t k=0; k< n; k++) {
-				accum += A[i*n + k] * B[k*n + j]; 
-				// in A - we keep the column constant and move across the row
-				// in B - we keep the row constant and move down the column
-			}
-			// Check each result
-			assert (accum == C[i*n + j]);
-		}
-	}
 }
