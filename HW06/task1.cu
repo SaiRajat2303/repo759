@@ -25,8 +25,7 @@ int main(int argc, char* argv[])
     }
 
     const std::size_t n = static_cast<std::size_t>(parsed_n);
-    const unsigned int threads_per_block =
-        static_cast<unsigned int>(parsed_t);
+    const unsigned int threads_per_block = static_cast<unsigned int>(parsed_t);
     const std::size_t count = n * n;
     const std::size_t bytes = count * sizeof(float);
 
