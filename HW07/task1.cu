@@ -1,3 +1,6 @@
+// Test program for tiled matrix multiplication (matmul_1, matmul_2, matmul_3).
+// Usage: ./task1 n block_dim
+
 #include "matmul.cuh"
 #include <cstdio>
 #include <cstdlib>
@@ -21,9 +24,12 @@ int main(int argc, char *argv[]) {
 
   const size_t count = (size_t)n * n;
 
-  // Random integers in [-10, 10]; stored as int, float or double below.
+  // Random inputs: integers in [-10, 10] for int,
+  // real values in [-1, 1] for float and double.
   std::mt19937 gen(759);
-  std::uniform_int_distribution<int> distribution(-10, 10);
+  std::uniform_int_distribution<int> int_dist(-10, 10);
+  std::uniform_real_distribution<float> float_dist(-1.0f, 1.0f);
+  std::uniform_real_distribution<double> double_dist(-1.0, 1.0);
 
   // CUDA events for timing
   cudaEvent_t start, stop;
@@ -40,8 +46,8 @@ int main(int argc, char *argv[]) {
 
     // Fill A and B (row-major). C is fully written by the kernel.
     for (size_t i = 0; i < count; i++) {
-      A[i] = distribution(gen);
-      B[i] = distribution(gen);
+      A[i] = int_dist(gen);
+      B[i] = int_dist(gen);
     }
 
     cudaEventRecord(start);
@@ -67,8 +73,8 @@ int main(int argc, char *argv[]) {
     cudaMallocManaged((void **)&C, count * sizeof(float));
 
     for (size_t i = 0; i < count; i++) {
-      A[i] = (float)distribution(gen);
-      B[i] = (float)distribution(gen);
+      A[i] = float_dist(gen);
+      B[i] = float_dist(gen);
     }
 
     cudaEventRecord(start);
@@ -94,8 +100,8 @@ int main(int argc, char *argv[]) {
     cudaMallocManaged((void **)&C, count * sizeof(double));
 
     for (size_t i = 0; i < count; i++) {
-      A[i] = (double)distribution(gen);
-      B[i] = (double)distribution(gen);
+      A[i] = double_dist(gen);
+      B[i] = double_dist(gen);
     }
 
     cudaEventRecord(start);
